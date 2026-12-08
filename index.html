@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Задачи Академии</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f2a44">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#f3f4f7; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ec;
+  --brand:#1f2a44; --accent:#2f5bea; --accent-soft:#e8eefe;
+  --new:#6b7385; --prog:#2f5bea; --rev:#b7791f; --done:#2f855a; --def:#9aa1b0; --late:#c53030;
+  --r:12px; --sh:0 1px 2px rgba(20,30,50,.06),0 2px 8px rgba(20,30,50,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14171e; --card:#1d212b; --ink:#e7eaf0; --muted:#9aa2b3; --line:#2c3240;
+    --brand:#0f131a; --accent:#6d8dff; --accent-soft:#25304d; --sh:none; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* шапка */
+header{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+header h1{font-size:17px;margin:0;font-weight:650;white-space:nowrap}
+header .sp{flex:1}
+header .me{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.hbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:7px 11px;font-size:14px}
+.hbtn:hover{background:rgba(255,255,255,.2)}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600}
+.primary:hover{filter:brightness(1.07)}
+.primary:disabled{opacity:.6;cursor:default}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+.ghost:hover{background:var(--accent-soft)}
+.danger{color:var(--late)}
+
+/* панель */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px 4px;max-width:1300px;margin:0 auto}
+.tabs{scrollbar-width:none;display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;overflow-x:auto;max-width:100%}
+.tab{border:0;background:transparent;border-radius:8px;padding:7px 11px;white-space:nowrap;color:var(--muted)}
+.tab.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--line);color:var(--ink);font-size:12px;text-align:center}
+.tab.on .n{background:var(--accent);color:#fff}
+.search{flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 11px}
+.sel{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 9px}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);white-space:nowrap}
+
+main{max-width:1300px;margin:0 auto;padding:8px 16px 90px}
+
+/* список */
+.group{margin:14px 0 6px;font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center}
+.group .cnt{background:var(--line);color:var(--ink);border-radius:9px;padding:0 7px;font-weight:600}
+.row{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;margin-bottom:6px;box-shadow:var(--sh);cursor:pointer}
+.row:hover{border-color:var(--accent)}
+.row .t{flex:1;min-width:0}
+.row .tt{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.row .meta{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--muted);margin-top:3px}
+.row .right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.s-new{background:var(--new)} .s-in_progress{background:var(--prog)} .s-review{background:var(--rev)} .s-done{background:var(--done)} .s-deferred{background:var(--def)}
+.late{color:var(--late);font-weight:600}
+.hot{color:var(--late)}
+.av{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.empty{text-align:center;color:var(--muted);padding:50px 10px}
+
+/* доска */
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
+.col{background:rgba(127,135,150,.08);border-radius:var(--r);padding:8px;min-height:200px}
+.col h3{margin:4px 6px 10px;font-size:14px;display:flex;justify-content:space-between}
+.col.drop{outline:2px dashed var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;box-shadow:var(--sh);cursor:pointer}
+.card:hover{border-color:var(--accent)}
+.card .tt{font-weight:600;font-size:14px}
+.card .meta{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin-top:6px;align-items:center}
+
+/* окна */
+.overlay{position:fixed;inset:0;background:rgba(10,15,25,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding:4vh 12px;overflow-y:auto}
+.modal{background:var(--card);border-radius:16px;width:100%;max-width:820px;box-shadow:0 10px 40px rgba(0,0,0,.25);position:relative}
+.modal .mh{display:flex;gap:10px;align-items:flex-start;padding:18px 20px 8px}
+.modal .mb{padding:4px 20px 20px}
+.x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--muted);padding:2px 6px}
+.ttl{flex:1;overflow:hidden;font-size:20px;font-weight:650;border:1px solid transparent;border-radius:8px;padding:4px 6px;background:transparent;width:100%;resize:none}
+.ttl:hover:not([readonly]),.ttl:focus{border-color:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px;margin:6px 0 14px}
+.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:600}
+.fld .v{padding:7px 0}
+.in{width:100%;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 10px}
+textarea.in{min-height:130px;resize:vertical}
+.sec{margin-top:18px}
+.sec h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+.desc{white-space:pre-wrap;word-break:break-word;background:rgba(127,135,150,.07);border-radius:10px;padding:10px 12px;min-height:40px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border-radius:20px;padding:3px 6px 3px 10px;font-size:13px}
+.chip button{border:0;background:transparent;color:var(--muted);font-size:15px;padding:0 4px}
+.cl{display:flex;align-items:center;gap:8px;padding:4px 0}
+.cl input[type=checkbox]{width:18px;height:18px}
+.cl .d{flex:1}
+.cl.done .d{text-decoration:line-through;color:var(--muted)}
+.cl .del{border:0;background:transparent;color:var(--muted);visibility:hidden}
+.cl:hover .del{visibility:visible}
+.file{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
+.file a{cursor:pointer;word-break:break-all}
+.cm{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.cm .b{flex:1;min-width:0}
+.cm .h{font-size:13px;color:var(--muted)}
+.cm .h b{color:var(--ink)}
+.cm .tx{white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.compose{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.compose .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hist{font-size:13px;color:var(--muted);padding:2px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222a3a;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:90vw}
+.fab{position:fixed;right:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:30;border-radius:50px;padding:13px 20px;box-shadow:0 4px 14px rgba(47,91,234,.4)}
+
+/* вход */
+.auth{max-width:380px;margin:12vh auto;background:var(--card);border-radius:16px;padding:28px;box-shadow:var(--sh);border:1px solid var(--line)}
+.auth h2{margin:0 0 4px}
+.auth .in{margin:6px 0 12px}
+.err{color:var(--late);font-size:14px;min-height:20px}
+
+@media (max-width:700px){
+  header .me{display:none}
+  #tgBtn{font-size:0;padding:7px 9px} #tgBtn::before{content:'📲';font-size:16px}
+  .row{padding:10px 11px;gap:10px}
+  .board{grid-template-columns:repeat(4,85vw)}
+  .modal{border-radius:14px}
+  .overlay{padding:0}
+  .modal{min-height:100vh;border-radius:0}
+  .fab{padding:14px 18px}
+}
+</style>
+</head>
+<body>
+
+<!-- Вход -->
+<div id="authView" class="hidden">
+  <div class="auth">
+    <h2>Задачи Академии</h2>
+    <p class="muted small">Вход для команды Академии переговоров</p>
+    <form id="loginForm">
+      <label class="small muted">Почта</label>
+      <input class="in" id="lEmail" type="email" autocomplete="username" required>
+      <label class="small muted">Пароль</label>
+      <input class="in" id="lPass" type="password" autocomplete="current-password" required>
+      <div class="err" id="lErr"></div>
+      <button class="primary" style="width:100%" type="submit">Войти</button>
+    </form>
+    <p class="muted small" style="margin-top:16px">Первый вход или забыли пароль — попросите у Софии ссылку для входа.</p>
+  </div>
+</div>
+
+<!-- Новый пароль -->
+<div id="pwView" class="hidden">
+  <div class="auth">
+    <h2>Придумайте пароль</h2>
+    <p class="muted small">Дальше будете входить с почтой и этим паролем. Не меньше 8 символов.</p>
+    <form id="pwForm">
+      <input class="in" id="pw1" type="password" autocomplete="new-password" placeholder="Пароль" minlength="8" required>
+      <input class="in" id="pw2" type="password" autocomplete="new-password" placeholder="Ещё раз" minlength="8" required>
+      <div class="err" id="pwErr"></div>
+      <button class="primary" style="width:100%" type="submit">Сохранить и войти</button>
+    </form>
+  </div>
+</div>
+
+<!-- Приложение -->
+<div id="appView" class="hidden">
+  <header>
+    <h1>Задачи Академии</h1>
+    <div class="sp"></div>
+    <span class="me" id="meName"></span>
+    <button class="hbtn hidden" id="tgBtn" title="Получать задачи в Телеграм">📲 Подключить Телеграм</button>
+    <button class="hbtn" id="teamBtn" title="Команда">Команда</button>
+    <button class="hbtn" id="outBtn" title="Выйти">Выйти</button>
+  </header>
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="bar">
+    <input class="search" id="q" placeholder="Поиск по задачам">
+    <select class="sel" id="fWho"></select>
+    <select class="sel" id="fView">
+      <option value="list">Список</option>
+      <option value="board">Доска</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="fDone"> выполненные</label>
+  </div>
+  <main id="main"></main>
+  <button class="primary fab" id="newBtn">+ Задача</button>
+</div>
+
+<div id="ov" class="overlay hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+'use strict';
+const CFG = window.APP_CONFIG;
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
+});
+
+const STATUS = { new: 'Новая', in_progress: 'В работе', review: 'На проверке', done: 'Выполнена', deferred: 'Отложена' };
+const COLS = ['new', 'in_progress', 'review', 'done'];
+const TEMPLATES = {
+  payment: { name: 'Оплата счёта', title: 'Оплата: ', desc: 'Поставщик: \nСумма: \nНазначение: \nОплатить до: \n\nСчёт во вложении.' },
+  refund: { name: 'Возврат', title: 'Возврат: ', desc: 'Клиент (имя, почта): \nЗаказ (ссылка на ГетКурс): \nСумма к возврату: \nПричина: \nРеквизиты / способ возврата: ',
+            checklist: ['Заявление клиента получено', 'Сумма согласована', 'Возврат проведён', 'Клиенту сообщили'] },
+};
+
+const S = { me: null, people: {}, list: [], tab: 'mine', q: '', who: '', view: 'list', showDone: false, open: null };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 70 ? u.slice(0, 67) + '…' : u}</a>`);
+const initials = n => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const pname = id => (S.people[id] && S.people[id].full_name) || '—';
+const short = id => { const n = pname(id).split(/\s+/); return n.length > 1 ? n[0] + ' ' + n[1][0] + '.' : n[0]; };
+
+function toast(t, ms = 2600) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), ms); }
+function fail(e) { console.error(e); toast('Не получилось: ' + (e && (e.message || e.error_description) || e), 5000); }
+
+function fmtDate(d, withTime = true) {
+  if (!d) return '';
+  const x = new Date(d), now = new Date();
+  const sameDay = (a, b) => a.toDateString() === b.toDateString();
+  const tm = x.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const t = withTime && tm !== '00:00' && tm !== '23:59' ? ', ' + tm : '';
+  if (sameDay(x, now)) return 'сегодня' + t;
+  const tom = new Date(now); tom.setDate(now.getDate() + 1);
+  if (sameDay(x, tom)) return 'завтра' + t;
+  const yes = new Date(now); yes.setDate(now.getDate() - 1);
+  if (sameDay(x, yes)) return 'вчера' + t;
+  return x.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: x.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) + t;
+}
+const toLocalInput = d => { if (!d) return ''; const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+const fromLocalInput = v => v ? new Date(v).toISOString() : null;
+const isLate = t => t.deadline && t.status !== 'done' && t.status !== 'deferred' && new Date(t.deadline) < new Date();
+
+/* ---------- вход ---------- */
+function show(view) { ['authView', 'pwView', 'appView'].forEach(v => $(v).classList.toggle('hidden', v !== view)); }
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault(); $('lErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
+  if (error) $('lErr').textContent = error.message.includes('Invalid') ? 'Неверная почта или пароль' : error.message;
+};
+$('pwForm').onsubmit = async e => {
+  e.preventDefault(); $('pwErr').textContent = '';
+  if ($('pw1').value !== $('pw2').value) { $('pwErr').textContent = 'Пароли не совпадают'; return; }
+  const { error } = await sb.auth.updateUser({ password: $('pw1').value, data: { password_set: true } });
+  if (error) { $('pwErr').textContent = error.message; return; }
+  toast('Пароль сохранён'); start();
+};
+$('outBtn').onclick = async () => { await sb.auth.signOut(); location.hash = ''; show('authView'); };
+
+let started = false;
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { show('authView'); return; }
+  if (!session.user.user_metadata || !session.user.user_metadata.password_set) { show('pwView'); return; }
+  if (history.replaceState && location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
+  const { data: me, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (error) return fail(error);
+  if (!me || !me.active) { show('authView'); $('lErr').textContent = 'Доступ к доске закрыт. Напишите Софии.'; await sb.auth.signOut(); return; }
+  S.me = me; $('meName').textContent = me.full_name;
+  $('tgBtn').classList.toggle('hidden', !!me.tg_chat_id);
+  show('appView');
+  if (!started) { started = true; wire(); subscribe(); }
+  await loadPeople(); await loadTasks();
+  const m = location.hash.match(/task=(\d+)/); if (m) openTask(+m[1]);
+}
+sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'SIGNED_OUT') { S.me = null; show('authView'); return; }
+  if (ev === 'SIGNED_IN' && session && (!S.me || S.me.id !== session.user.id)) setTimeout(start, 0);
+});
+
+/* ---------- данные ---------- */
+async function loadPeople() {
+  const { data, error } = await sb.from('profiles').select('id,full_name,position,role,active,tg_chat_id').order('full_name');
+  if (error) return fail(error);
+  S.people = {}; data.forEach(p => S.people[p.id] = p);
+  const who = $('fWho'); const cur = who.value;
+  who.innerHTML = '<option value="">Все исполнители</option>' + data.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('');
+  who.value = cur;
+}
+async function loadTasks() {
+  let q = sb.from('tasks').select('*, task_members(user_id,kind), comments(count), checklist(done)').eq('archived', false).order('id', { ascending: false }).limit(2000);
+  const { data, error } = await q;
+  if (error) return fail(error);
+  const sig = JSON.stringify(data);
+  if (sig === loadTasks._sig) return;
+  loadTasks._sig = sig; S.list = data; render();
+}
+let reloadT = null;
+function scheduleReload() { clearTimeout(reloadT); reloadT = setTimeout(async () => { await loadTasks(); if (S.open) refreshOpen(); }, 400); }
+function subscribe() {
+  sb.channel('live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, scheduleReload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, scheduleReload)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist' }, scheduleReload)
+    .subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) scheduleReload(); });
+}
+
+/* ---------- фильтры ---------- */
+const mineOf = t => t.assignee_id === S.me.id || (t.task_members || []).some(m => m.user_id === S.me.id && m.kind === 'coexecutor');
+const TABS = [
+  ['mine', 'Мне', t => mineOf(t)],
+  ['set', 'Поставлены мной', t => t.creator_id === S.me.id],
+  ['watch', 'Наблюдаю', t => (t.task_members || []).some(m => m.user_id === S.me.id && m.kind === 'watcher')],
+  ['all', 'Все', t => true],
+];
+function filtered(tabKey) {
+  const f = TABS.find(x => x[0] === (tabKey || S.tab))[2];
+  const q = S.q.toLowerCase().replace(/ё/g, 'е');
+  return S.list.filter(t => f(t)
+    && (S.showDone || t.status !== 'done')
+    && (!S.who || t.assignee_id === S.who)
+    && (!q || ((t.title || '') + ' ' + (t.description || '') + ' #' + t.id).toLowerCase().replace(/ё/g, 'е').includes(q)));
+}
+function renderTabs() {
+  $('tabs').innerHTML = TABS.map(([k, n]) => {
+    const c = S.list.filter(t => TABS.find(x => x[0] === k)[2](t) && t.status !== 'done' && t.status !== 'deferred').length;
+    return `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}<span class="n">${c}</span></button>`;
+  }).join('');
+}
+
+/* ---------- отрисовка ---------- */
+function rowMeta(t) {
+  const parts = [];
+  parts.push(`<span>#${t.id}</span>`);
+  if (t.deadline) parts.push(`<span class="${isLate(t) ? 'late' : ''}">⏰ ${fmtDate(t.deadline)}</span>`);
+  if (t.creator_id && t.creator_id !== t.assignee_id) parts.push(`<span>от ${esc(short(t.creator_id))}</span>`);
+  const cl = t.checklist || []; if (cl.length) parts.push(`<span>☑ ${cl.filter(c => c.done).length}/${cl.length}</span>`);
+  const cc = t.comments && t.comments[0] && t.comments[0].count; if (cc) parts.push(`<span>💬 ${cc}</span>`);
+  return parts.join('');
+}
+function render() {
+  renderTabs();
+  const items = filtered();
+  const main = $('main');
+  if (!items.length) { main.innerHTML = `<div class="empty">Задач нет${S.q ? ' по этому поиску' : ''}.</div>`; return; }
+  if (S.view === 'board') {
+    main.innerHTML = '<div class="board">' + COLS.map(st => {
+      const its = items.filter(t => t.status === st || (st === 'new' && t.status === 'deferred'));
+      return `<div class="col" data-col="${st}"><h3>${STATUS[st]}<span class="muted">${its.length}</span></h3>` +
+        its.sort(byDeadline).map(t => `<div class="card" draggable="true" data-id="${t.id}">
+          <div class="tt">${t.priority === 'high' ? '<span class="hot">🔥</span> ' : ''}${esc(t.title)}</div>
+          <div class="meta"><span class="av" title="${esc(pname(t.assignee_id))}">${initials(pname(t.assignee_id))}</span>${rowMeta(t)}</div></div>`).join('') + '</div>';
+    }).join('') + '</div>';
+    wireBoard();
+    return;
+  }
+  const groups = [
+    ['Просрочено', t => isLate(t)],
+    ['На проверке', t => !isLate(t) && t.status === 'review'],
+    ['В работе', t => !isLate(t) && t.status === 'in_progress'],
+    ['Новые', t => !isLate(t) && t.status === 'new'],
+    ['Отложены', t => !isLate(t) && t.status === 'deferred'],
+    ['Выполнены', t => t.status === 'done'],
+  ];
+  main.innerHTML = groups.map(([name, f]) => {
+    const g = items.filter(f).sort(byDeadline);
+    if (!g.length) return '';
+    return `<div class="group">${name}<span class="cnt">${g.length}</span></div>` + g.map(t => `
+      <div class="row" data-id="${t.id}">
+        <span class="av" title="${esc(pname(t.assignee_id))}">${initials(pname(t.assignee_id))}</span>
+        <div class="t"><div class="tt">${t.priority === 'high' ? '<span class="hot">🔥</span> ' : ''}${esc(t.title)}</div>
+          <div class="meta">${rowMeta(t)}</div></div>
+        <div class="right"><span class="pill s-${t.status}">${STATUS[t.status]}</span><span class="small muted">${esc(short(t.assignee_id))}</span></div>
+      </div>`).join('');
+  }).join('');
+}
+function byDeadline(a, b) {
+  const da = a.deadline ? +new Date(a.deadline) : Infinity, db = b.deadline ? +new Date(b.deadline) : Infinity;
+  return da - db || b.id - a.id;
+}
+function wireBoard() {
+  document.querySelectorAll('.card').forEach(c => c.ondragstart = e => e.dataTransfer.setData('text/plain', c.dataset.id));
+  document.querySelectorAll('.col').forEach(col => {
+    col.ondragover = e => { e.preventDefault(); col.classList.add('drop'); };
+    col.ondragleave = () => col.classList.remove('drop');
+    col.ondrop = async e => {
+      e.preventDefault(); col.classList.remove('drop');
+      const id = +e.dataTransfer.getData('text/plain'); const t = S.list.find(x => x.id === id);
+      if (!t || t.status === col.dataset.col) return;
+      await setStatus(t, col.dataset.col);
+    };
+  });
+}
+
+function wire() {
+  $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) { S.tab = b.dataset.tab; render(); } };
+  $('q').oninput = e => { S.q = e.target.value; render(); };
+  $('fWho').onchange = e => { S.who = e.target.value; render(); };
+  $('fView').onchange = e => { S.view = e.target.value; localStorage.setItem('za-view', S.view); render(); };
+  $('fDone').onchange = e => { S.showDone = e.target.checked; render(); };
+  S.view = localStorage.getItem('za-view') || 'list'; $('fView').value = S.view;
+  $('main').onclick = e => { const r = e.target.closest('[data-id]'); if (r) openTask(+r.dataset.id); };
+  $('newBtn').onclick = () => newTask();
+  $('teamBtn').onclick = () => teamView();
+  $('tgBtn').onclick = async () => {
+    const { data, error } = await sb.rpc('my_tg_link');
+    if (error) return fail(error);
+    if (!data) { toast('Телеграм-бот ещё настраивается'); return; }
+    window.open(data, '_blank');
+    toast('Нажмите «Старт» в Телеграме — через минуту придёт подтверждение', 6000);
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ov').classList.contains('hidden')) closeModal(); });
+  $('ov').onmousedown = e => { if (e.target === $('ov')) closeModal(); };
+  window.addEventListener('hashchange', () => { const m = location.hash.match(/task=(\d+)/); if (m && (!S.open || S.open.id !== +m[1])) openTask(+m[1]); });
+}
+function closeModal() { $('ov').classList.add('hidden'); $('ov').innerHTML = ''; S.open = null; if (location.hash) history.replaceState(null, '', location.pathname); }
+
+/* ---------- права ---------- */
+const isAdmin = () => S.me && S.me.role === 'admin';
+const canEdit = t => isAdmin() || t.creator_id === S.me.id || t.assignee_id === S.me.id || (t.task_members || []).some(m => m.user_id === S.me.id && m.kind === 'coexecutor');
+const peopleOptions = (sel, empty) => (empty ? `<option value="">${empty}</option>` : '') + Object.values(S.people).filter(p => p.active || p.id === sel).map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('');
+
+async function setStatus(t, st) {
+  const { error } = await sb.from('tasks').update({ status: st }).eq('id', t.id);
+  if (error) return fail(error);
+  t.status = st; render(); toast(`Статус: ${STATUS[st]}`);
+}
+
+/* ---------- новая задача ---------- */
+function newTask() {
+  const ov = $('ov');
+  ov.innerHTML = `<div class="modal"><div class="mh"><h2 style="margin:4px 0;flex:1">Новая задача</h2><button class="x" id="mx">×</button></div>
+  <div class="mb">
+    <div class="actions">${Object.entries(TEMPLATES).map(([k, v]) => `<button class="ghost small" data-tpl="${k}">Шаблон: ${v.name}</button>`).join('')}</div>
+    <div class="fld"><label>Что сделать</label><input class="in" id="nTitle" maxlength="300" placeholder="Коротко, что нужно сделать"></div>
+    <div class="fld" style="margin-top:10px"><label>Подробности</label><textarea class="in" id="nDesc" placeholder="Ссылки, суммы, контекст"></textarea></div>
+    <div class="grid">
+      <div class="fld"><label>Исполнитель</label><select class="in" id="nAs">${peopleOptions(null, 'Выберите')}</select></div>
+      <div class="fld"><label>Срок</label><input class="in" type="datetime-local" id="nDl"></div>
+      <div class="fld"><label>Важность</label><select class="in" id="nPr"><option value="normal">Обычная</option><option value="high">🔥 Срочно</option></select></div>
+      <div class="fld"><label>Кто видит</label><select class="in" id="nVis"><option value="participants">Только участники</option><option value="team">Вся команда</option></select></div>
+    </div>
+    <div class="fld"><label>Соисполнители</label><div class="chips" id="nCo"></div></div>
+    <div class="fld" style="margin-top:10px"><label>Наблюдатели</label><div class="chips" id="nWa"></div></div>
+    <div class="sec"><h4>Чек-лист</h4><div id="nCl"></div><input class="in" id="nClAdd" placeholder="Добавить пункт и нажать Enter"></div>
+    <div class="sec"><h4>Файлы</h4><div id="nFiles" class="small muted"></div><input type="file" id="nFile" multiple></div>
+    <div class="actions" style="margin-top:18px"><button class="primary" id="nSave">Поставить задачу</button><button class="ghost" id="nCancel">Отмена</button></div>
+  </div></div>`;
+  ov.classList.remove('hidden');
+  const st = { co: [], wa: [], cl: [], files: [] };
+  const chipBox = (box, arr) => {
+    const draw = () => {
+      $(box).innerHTML = arr.map(id => `<span class="chip">${esc(pname(id))}<button data-rm="${id}">×</button></span>`).join('') +
+        `<select class="sel small" data-add><option value="">+ добавить</option>${Object.values(S.people).filter(p => p.active && !arr.includes(p.id)).map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>`;
+      $(box).querySelector('[data-add]').onchange = e => { if (e.target.value) { arr.push(e.target.value); draw(); } };
+      $(box).querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { arr.splice(arr.indexOf(b.dataset.rm), 1); draw(); });
+    };
+    draw();
+  };
+  chipBox('nCo', st.co); chipBox('nWa', st.wa);
+  const drawCl = () => { $('nCl').innerHTML = st.cl.map((c, i) => `<div class="cl"><span class="d">• ${esc(c)}</span><button class="del" style="visibility:visible" data-i="${i}">×</button></div>`).join('');
+    $('nCl').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { st.cl.splice(+b.dataset.i, 1); drawCl(); }); };
+  $('nClAdd').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); st.cl.push(e.target.value.trim()); e.target.value = ''; drawCl(); } };
+  $('nFile').onchange = e => { st.files = [...e.target.files]; $('nFiles').textContent = st.files.map(f => f.name).join(', '); };
+  ov.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
+    const t = TEMPLATES[b.dataset.tpl];
+    if (!$('nTitle').value) $('nTitle').value = t.title;
+    if (!$('nDesc').value) $('nDesc').value = t.desc;
+    if (t.checklist && !st.cl.length) { st.cl.push(...t.checklist); drawCl(); }
+    const acc = Object.values(S.people).find(p => /бухгалт/i.test(p.position || ''));
+    if (acc && !$('nAs').value) $('nAs').value = acc.id;
+    $('nTitle').focus();
+  });
+  $('mx').onclick = $('nCancel').onclick = closeModal;
+  $('nTitle').focus();
+  $('nSave').onclick = async () => {
+    const title = $('nTitle').value.trim();
+    if (!title) { toast('Напишите, что нужно сделать'); return; }
+    if (!$('nAs').value) { toast('Выберите исполнителя'); return; }
+    $('nSave').disabled = true;
+    try {
+      const { data: t, error } = await sb.from('tasks').insert({
+        title, description: $('nDesc').value.trim() || null, assignee_id: $('nAs').value,
+        deadline: fromLocalInput($('nDl').value), priority: $('nPr').value, visibility: $('nVis').value,
+      }).select().single();
+      if (error) throw error;
+      const mem = [...st.co.map(u => ({ task_id: t.id, user_id: u, kind: 'coexecutor' })), ...st.wa.filter(u => !st.co.includes(u)).map(u => ({ task_id: t.id, user_id: u, kind: 'watcher' }))];
+      if (mem.length) { const r = await sb.from('task_members').insert(mem); if (r.error) throw r.error; }
+      if (st.cl.length) { const r = await sb.from('checklist').insert(st.cl.map((c, i) => ({ task_id: t.id, title: c, sort: i }))); if (r.error) throw r.error; }
+      for (const f of st.files) await uploadFile(t.id, f, null);
+      closeModal(); toast('Задача поставлена'); await loadTasks();
+    } catch (e) { fail(e); $('nSave').disabled = false; }
+  };
+}
+
+async function uploadFile(taskId, f, commentId) {
+  if (f.size > 50 * 1024 * 1024) throw new Error(`файл «${f.name}» больше 50 МБ`);
+  const ext = (f.name.match(/\.[A-Za-z0-9]{1,8}$/) || [''])[0].toLowerCase();
+  const path = `${taskId}/${crypto.randomUUID()}${ext}`;
+  const up = await sb.storage.from('files').upload(path, f, { contentType: f.type || 'application/octet-stream' });
+  if (up.error) throw up.error;
+  const { error } = await sb.from('attachments').insert({ task_id: taskId, comment_id: commentId, path, name: f.name, size: f.size, mime: f.type || null });
+  if (error) throw error;
+}
+async function downloadFile(a) {
+  const { data, error } = await sb.storage.from('files').createSignedUrl(a.path, 600, { download: a.name });
+  if (error) return fail(error);
+  window.open(data.signedUrl, '_blank');
+}
+
+/* ---------- карточка задачи ---------- */
+async function openTask(id) {
+  const [t, cm, at, cl, ev] = await Promise.all([
+    sb.from('tasks').select('*, task_members(user_id,kind)').eq('id', id).maybeSingle(),
+    sb.from('comments').select('*').eq('task_id', id).order('created_at'),
+    sb.from('attachments').select('*').eq('task_id', id).order('created_at'),
+    sb.from('checklist').select('*').eq('task_id', id).order('sort').order('id'),
+    sb.from('task_events').select('*').eq('task_id', id).order('created_at'),
+  ]);
+  const err = t.error || cm.error || at.error || cl.error || ev.error; if (err) return fail(err);
+  if (!t.data) { toast('Задача не найдена или нет доступа'); return; }
+  const next = { id, t: t.data, cm: cm.data, at: at.data, cl: cl.data, ev: ev.data };
+  const sig = JSON.stringify([next.t, next.cm, next.at, next.cl, next.ev.length]);
+  if (S.open && S.open.id === id && S.open.sig === sig && !$('ov').classList.contains('hidden')) return;
+  const fresh = !S.open || S.open.id !== id || $('ov').classList.contains('hidden');
+  next.sig = sig; S.open = next;
+  if (location.hash !== '#task=' + id) history.replaceState(null, '', '#task=' + id);
+  drawTask();
+  if (fresh) $('ov').scrollTop = 0;
+}
+async function refreshOpen() {
+  if (!S.open) return;
+  if ($('dBox') && !$('dBox').classList.contains('hidden')) return; // идёт правка описания
+  const ov = $('ov'), y = ov.scrollTop, keep = $('cText') ? $('cText').value : '', foc = document.activeElement && document.activeElement.id;
+  await openTask(S.open.id);
+  ov.scrollTop = y;
+  if (keep && $('cText')) $('cText').value = keep;
+  if (foc === 'cText' && $('cText')) $('cText').focus();
+}
+
+function statusButtons(t) {
+  const b = [];
+  const me = S.me.id;
+  if (t.status === 'new' || t.status === 'deferred') b.push(['in_progress', '▶ Начать']);
+  if (t.status === 'in_progress') b.push(['review', '✓ Сделано, на проверку']);
+  if ((t.status === 'review' || t.status === 'in_progress' || t.status === 'new') && (t.creator_id === me || isAdmin() || (t.creator_id === t.assignee_id))) b.push(['done', '✔ Принять и закрыть']);
+  if (t.status === 'review') b.push(['in_progress', '↩ Вернуть в работу']);
+  if (t.status === 'done') b.push(['in_progress', '↩ Возобновить']);
+  if (t.status !== 'deferred' && t.status !== 'done') b.push(['deferred', '⏸ Отложить']);
+  return b;
+}
+
+function drawTask() {
+  const { t, cm, at, cl, ev } = S.open;
+  const ed = canEdit(t);
+  const mem = t.task_members || [];
+  const co = mem.filter(m => m.kind === 'coexecutor').map(m => m.user_id);
+  const wa = mem.filter(m => m.kind === 'watcher').map(m => m.user_id);
+  const fileHtml = a => `<div class="file">📎 <a data-dl="${a.id}">${esc(a.name)}</a><span class="muted small">${a.size ? (a.size / 1024 / 1024 >= 1 ? (a.size / 1024 / 1024).toFixed(1) + ' МБ' : Math.ceil(a.size / 1024) + ' КБ') : ''}</span>${(a.uploaded_by === S.me.id || isAdmin()) ? `<button class="x small" data-rmf="${a.id}" title="Удалить файл">×</button>` : ''}</div>`;
+  const evText = e => {
+    const who = esc(short(e.actor_id));
+    if (e.kind === 'created') return e.actor_id ? `${who}: задача поставлена` : 'Задача поставлена';
+    if (e.kind === 'status') return `${who}: ${STATUS[e.data.from] || e.data.from} → ${STATUS[e.data.to] || e.data.to}`;
+    if (e.kind === 'assignee') return `${who}: исполнитель ${esc(pname(e.data.from))} → ${esc(pname(e.data.to))}`;
+    if (e.kind === 'deadline') return `${who}: срок ${e.data.to ? fmtDate(e.data.to) : 'снят'}`;
+    return who + ': ' + esc(e.kind);
+  };
+  $('ov').innerHTML = `<div class="modal"><div class="mh">
+      <textarea class="ttl" id="tTitle" rows="1" ${ed ? '' : 'readonly'}>${esc(t.title)}</textarea>
+      <button class="x" id="mx" title="Закрыть">×</button></div>
+    <div class="mb">
+      <div class="actions"><span class="pill s-${t.status}" style="align-self:center">${STATUS[t.status]}</span>
+        ${ed ? statusButtons(t).map(([s, n]) => `<button class="${s === 'review' || s === 'done' ? 'primary' : 'ghost'}" data-st="${s}">${n}</button>`).join('') : ''}
+        <span class="muted small" style="align-self:center;margin-left:auto">#${t.id} · ${fmtDate(t.created_at)}</span></div>
+      <div class="grid">
+        <div class="fld"><label>Исполнитель</label>${ed ? `<select class="in" id="tAs">${peopleOptions(t.assignee_id, '—')}</select>` : `<div class="v">${esc(pname(t.assignee_id))}</div>`}</div>
+        <div class="fld"><label>Срок ${isLate(t) ? '<span class="late">просрочен</span>' : ''}</label>${ed ? `<input class="in" type="datetime-local" id="tDl" value="${toLocalInput(t.deadline)}">` : `<div class="v">${t.deadline ? fmtDate(t.deadline) : 'без срока'}</div>`}</div>
+        <div class="fld"><label>Важность</label>${ed ? `<select class="in" id="tPr"><option value="normal">Обычная</option><option value="high" ${t.priority === 'high' ? 'selected' : ''}>🔥 Срочно</option></select>` : `<div class="v">${t.priority === 'high' ? '🔥 Срочно' : 'Обычная'}</div>`}</div>
+        <div class="fld"><label>Постановщик</label><div class="v">${esc(pname(t.creator_id))}</div></div>
+        <div class="fld"><label>Кто видит</label>${ed ? `<select class="in" id="tVis"><option value="participants">Только участники</option><option value="team" ${t.visibility === 'team' ? 'selected' : ''}>Вся команда</option></select>` : `<div class="v">${t.visibility === 'team' ? 'Вся команда' : 'Только участники'}</div>`}</div>
+      </div>
+      <div class="fld"><label>Соисполнители</label><div class="chips" id="tCo">${co.map(u => `<span class="chip">${esc(pname(u))}${ed ? `<button data-rmm="${u}">×</button>` : ''}</span>`).join('') || (ed ? '' : '<span class="muted small">нет</span>')}${ed ? addSel('coexecutor', mem) : ''}</div></div>
+      <div class="fld" style="margin-top:10px"><label>Наблюдатели</label><div class="chips" id="tWa">${wa.map(u => `<span class="chip">${esc(pname(u))}${ed ? `<button data-rmm="${u}">×</button>` : ''}</span>`).join('') || (ed ? '' : '<span class="muted small">нет</span>')}${ed ? addSel('watcher', mem) : ''}</div></div>
+
+      <div class="sec"><h4>Описание ${ed ? '<button class="ghost small" id="dEdit">Изменить</button>' : ''}</h4>
+        <div class="desc" id="dView">${t.description ? linkify(t.description) : '<span class="muted">нет описания</span>'}</div>
+        <div id="dBox" class="hidden"><textarea class="in" id="dText" style="min-height:160px">${esc(t.description || '')}</textarea>
+          <div class="actions" style="margin-top:6px"><button class="primary" id="dSave">Сохранить</button><button class="ghost" id="dCancel">Отмена</button></div></div></div>
+
+      <div class="sec"><h4>Чек-лист ${cl.length ? `<span class="muted small">${cl.filter(c => c.done).length} из ${cl.length}</span>` : ''}</h4>
+        ${cl.map(c => `<div class="cl ${c.done ? 'done' : ''}"><input type="checkbox" data-cl="${c.id}" ${c.done ? 'checked' : ''} ${ed ? '' : 'disabled'}><span class="d">${linkify(c.title)}</span>${ed ? `<button class="del" data-cld="${c.id}">×</button>` : ''}</div>`).join('')}
+        ${ed ? '<input class="in" id="clAdd" placeholder="Добавить пункт и нажать Enter">' : (cl.length ? '' : '<span class="muted small">нет</span>')}</div>
+
+      <div class="sec"><h4>Файлы</h4>
+        ${at.filter(a => !a.comment_id).map(fileHtml).join('') || '<div class="muted small">нет файлов</div>'}
+        <label class="ghost small" style="display:inline-block;margin-top:6px">📎 Прикрепить<input type="file" id="tFile" multiple class="hidden"></label></div>
+
+      <div class="sec"><h4>Комментарии ${cm.length ? `<span class="muted small">${cm.length}</span>` : ''}</h4>
+        ${cm.map(c => `<div class="cm"><span class="av">${initials(pname(c.author_id))}</span><div class="b">
+          <div class="h"><b>${esc(pname(c.author_id))}</b> · ${fmtDate(c.created_at)}${(c.author_id === S.me.id || isAdmin()) ? ` · <a data-rmc="${c.id}" class="small danger" style="cursor:pointer">удалить</a>` : ''}</div>
+          <div class="tx">${linkify(c.body)}</div>${at.filter(a => a.comment_id === c.id).map(fileHtml).join('')}</div></div>`).join('')}
+        <div class="compose"><textarea class="in" id="cText" placeholder="Написать комментарий… (Ctrl+Enter — отправить)" style="min-height:70px"></textarea>
+          <div class="row2"><button class="primary" id="cSend">Отправить</button>
+          <label class="ghost small">📎 Файл<input type="file" id="cFile" multiple class="hidden"></label><span id="cFiles" class="small muted"></span></div></div></div>
+
+      <div class="sec"><details><summary class="small muted" style="cursor:pointer">История изменений</summary>
+        ${ev.map(e => `<div class="hist">${fmtDate(e.created_at)} — ${evText(e)}</div>`).join('')}</details></div>
+
+      ${(isAdmin() || t.creator_id === S.me.id) ? `<div class="sec actions"><button class="ghost small danger" id="tDel">Удалить задачу</button></div>` : ''}
+    </div></div>`;
+  $('ov').classList.remove('hidden');
+  wireTask();
+}
+function addSel(kind, mem) {
+  const used = mem.map(m => m.user_id);
+  return `<select class="sel small" data-addm="${kind}"><option value="">+ добавить</option>${Object.values(S.people).filter(p => p.active && !used.includes(p.id)).map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select>`;
+}
+async function upd(patch) {
+  const { error } = await sb.from('tasks').update(patch).eq('id', S.open.id);
+  if (error) { fail(error); return false; }
+  Object.assign(S.open.t, patch); scheduleReload(); return true;
+}
+function wireTask() {
+  const ov = $('ov'), t = S.open.t;
+  $('mx').onclick = closeModal;
+  const ta = $('tTitle'); const fit = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }; fit(); ta.oninput = fit;
+  ta.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ta.blur(); } };
+  ta.onchange = () => { const v = ta.value.trim(); if (v && v !== t.title) upd({ title: v }).then(ok => ok && toast('Название сохранено')); };
+  ov.querySelectorAll('[data-st]').forEach(b => b.onclick = async () => { if (await upd({ status: b.dataset.st })) { toast('Статус: ' + STATUS[b.dataset.st]); refreshOpen(); } });
+  if ($('tAs')) $('tAs').onchange = e => upd({ assignee_id: e.target.value || null }).then(ok => ok && (toast('Исполнитель изменён'), refreshOpen()));
+  if ($('tDl')) $('tDl').onchange = e => upd({ deadline: fromLocalInput(e.target.value) }).then(ok => ok && toast('Срок сохранён'));
+  if ($('tPr')) $('tPr').onchange = e => upd({ priority: e.target.value });
+  if ($('tVis')) $('tVis').onchange = e => upd({ visibility: e.target.value }).then(ok => ok && toast('Сохранено'));
+  ov.querySelectorAll('[data-addm]').forEach(s => s.onchange = async () => {
+    if (!s.value) return;
+    const { error } = await sb.from('task_members').insert({ task_id: t.id, user_id: s.value, kind: s.dataset.addm });
+    if (error) return fail(error); refreshOpen();
+  });
+  ov.querySelectorAll('[data-rmm]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.from('task_members').delete().eq('task_id', t.id).eq('user_id', b.dataset.rmm);
+    if (error) return fail(error); refreshOpen();
+  });
+  if ($('dEdit')) {
+    $('dEdit').onclick = () => { $('dView').classList.add('hidden'); $('dBox').classList.remove('hidden'); $('dText').focus(); };
+    $('dCancel').onclick = () => { $('dView').classList.remove('hidden'); $('dBox').classList.add('hidden'); };
+    $('dSave').onclick = async () => { if (await upd({ description: $('dText').value.trim() || null })) { toast('Описание сохранено'); refreshOpen(); } };
+  }
+  ov.querySelectorAll('[data-cl]').forEach(c => c.onchange = async () => {
+    const { error } = await sb.from('checklist').update({ done: c.checked }).eq('id', c.dataset.cl);
+    if (error) { c.checked = !c.checked; return fail(error); }
+    c.closest('.cl').classList.toggle('done', c.checked); scheduleReload();
+  });
+  ov.querySelectorAll('[data-cld]').forEach(b => b.onclick = async () => {
+    const { error } = await sb.from('checklist').delete().eq('id', b.dataset.cld); if (error) return fail(error); refreshOpen();
+  });
+  if ($('clAdd')) $('clAdd').onkeydown = async e => {
+    if (e.key !== 'Enter' || !e.target.value.trim()) return; e.preventDefault();
+    const { error } = await sb.from('checklist').insert({ task_id: t.id, title: e.target.value.trim(), sort: S.open.cl.length });
+    if (error) return fail(error); await refreshOpen(); $('clAdd') && $('clAdd').focus();
+  };
+  ov.querySelectorAll('[data-dl]').forEach(a => a.onclick = () => downloadFile(S.open.at.find(x => x.id === +a.dataset.dl)));
+  ov.querySelectorAll('[data-rmf]').forEach(b => b.onclick = async () => {
+    if (!confirm('Удалить файл?')) return;
+    const a = S.open.at.find(x => x.id === +b.dataset.rmf);
+    await sb.storage.from('files').remove([a.path]);
+    const { error } = await sb.from('attachments').delete().eq('id', a.id); if (error) return fail(error); refreshOpen();
+  });
+  $('tFile').onchange = async e => {
+    try { toast('Загружаю…', 60000); for (const f of e.target.files) await uploadFile(t.id, f, null); toast('Файлы прикреплены'); refreshOpen(); } catch (er) { fail(er); }
+  };
+  let cFiles = [];
+  $('cFile').onchange = e => { cFiles = [...e.target.files]; $('cFiles').textContent = cFiles.map(f => f.name).join(', '); };
+  const send = async () => {
+    const body = $('cText').value.trim();
+    if (!body && !cFiles.length) return;
+    $('cSend').disabled = true;
+    try {
+      const { data: c, error } = await sb.from('comments').insert({ task_id: t.id, body: body || '(файл)' }).select().single();
+      if (error) throw error;
+      for (const f of cFiles) await uploadFile(t.id, f, c.id);
+      $('cText').value = ''; cFiles = []; await refreshOpen();
+    } catch (er) { fail(er); } finally { if ($('cSend')) $('cSend').disabled = false; }
+  };
+  $('cSend').onclick = send;
+  $('cText').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } };
+  ov.querySelectorAll('[data-rmc]').forEach(a => a.onclick = async () => {
+    if (!confirm('Удалить комментарий?')) return;
+    const { error } = await sb.from('comments').delete().eq('id', a.dataset.rmc); if (error) return fail(error); refreshOpen();
+  });
+  if ($('tDel')) $('tDel').onclick = async () => {
+    if (!confirm('Удалить задачу целиком, с комментариями и файлами?')) return;
+    const paths = S.open.at.map(a => a.path); if (paths.length) await sb.storage.from('files').remove(paths);
+    const { error } = await sb.from('tasks').delete().eq('id', t.id); if (error) return fail(error);
+    closeModal(); toast('Задача удалена'); loadTasks();
+  };
+}
+
+/* ---------- команда ---------- */
+function teamView() {
+  const ppl = Object.values(S.people);
+  $('ov').innerHTML = `<div class="modal"><div class="mh"><h2 style="margin:4px 0;flex:1">Команда</h2><button class="x" id="mx">×</button></div><div class="mb">
+    ${ppl.map(p => {
+      const open = S.list.filter(t => t.assignee_id === p.id && t.status !== 'done' && t.status !== 'deferred');
+      return `<div class="cm"><span class="av">${initials(p.full_name)}</span><div class="b"><b>${esc(p.full_name)}</b>${p.role === 'admin' ? ' · администратор' : ''}${p.active ? '' : ' · <span class="danger">доступ отключён</span>'}
+      <div class="small muted">${esc(p.position || '')}${p.position ? ' · ' : ''}задач в работе: ${open.length}${open.filter(isLate).length ? `, просрочено: <span class="late">${open.filter(isLate).length}</span>` : ''} · Телеграм: ${p.tg_chat_id ? 'подключён' : 'не подключён'}</div></div></div>`;
+    }).join('')}
+    <p class="muted small" style="margin-top:14px">Добавить или отключить сотрудника — через Софию.</p></div></div>`;
+  $('ov').classList.remove('hidden');
+  $('mx').onclick = closeModal;
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+start();
+</script>
+</body>
+</html>
