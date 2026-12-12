@@ -191,7 +191,7 @@ textarea.in{min-height:130px;resize:vertical}
 .auth{max-width:380px;margin:0 auto;position:relative;top:12vh;background:var(--card);border-radius:16px;padding:28px;box-shadow:var(--sh);border:1px solid var(--line)}
 .auth h2{margin:0 0 4px}
 .auth .in{margin:6px 0 12px}
-.err{color:var(--late);font-size:14px;min-height:20px}
+.err{color:var(--late);font-size:14px;min-height:20px;margin-bottom:8px}
 
 @media (max-width:700px){
   header .me{display:none}
@@ -227,12 +227,24 @@ textarea.in{min-height:130px;resize:vertical}
   </div>
 </div>
 
+<!-- Первый вход по ссылке: вход только по кнопке, чтобы предпросмотр в мессенджере не потратил одноразовую ссылку -->
+<div id="inviteView" class="hidden">
+  <div class="auth">
+    <h2>Задачи Академии</h2>
+    <p>Здесь теперь все рабочие задачи команды. Нажмите «Войти» и придумайте пароль.</p>
+    <div class="err" id="ivErr"></div>
+    <button class="primary" style="width:100%" id="ivBtn">Войти</button>
+    <p class="muted small" style="margin-top:16px">Уже есть пароль? <a href="./" id="ivLogin">Войти с почтой и паролем</a></p>
+  </div>
+</div>
+
 <!-- Новый пароль -->
 <div id="pwView" class="hidden">
   <div class="auth">
     <h2>Придумайте пароль</h2>
-    <p class="muted small">Дальше будете входить с почтой и этим паролем. Не меньше 8 символов.</p>
+    <p class="muted small">Дальше будете входить с почтой <b id="pwMail"></b> и этим паролем. Не меньше 8 символов.</p>
     <form id="pwForm">
+      <input type="email" id="pwUser" autocomplete="username" class="hidden" readonly>
       <input class="in" id="pw1" type="password" autocomplete="new-password" placeholder="Пароль" minlength="8" required>
       <input class="in" id="pw2" type="password" autocomplete="new-password" placeholder="Ещё раз" minlength="8" required>
       <div class="err" id="pwErr"></div>
@@ -313,7 +325,7 @@ const fromLocalInput = v => v ? new Date(v).toISOString() : null;
 const isLate = t => t.deadline && t.status !== 'done' && t.status !== 'deferred' && new Date(t.deadline) < new Date();
 
 /* ---------- вход ---------- */
-function show(view) { ['authView', 'pwView', 'appView'].forEach(v => $(v).classList.toggle('hidden', v !== view)); }
+function show(view) { ['authView', 'inviteView', 'pwView', 'appView'].forEach(v => $(v).classList.toggle('hidden', v !== view)); }
 
 $('loginForm').onsubmit = async e => {
   e.preventDefault(); $('lErr').textContent = '';
@@ -329,11 +341,22 @@ $('pwForm').onsubmit = async e => {
 };
 $('outBtn').onclick = async () => { await sb.auth.signOut(); location.hash = ''; show('authView'); };
 
+const invite = () => (location.hash.match(/^#vhod=([\w-]+)$/) || [])[1];
+$('ivLogin').onclick = e => { e.preventDefault(); history.replaceState(null, '', location.pathname); start(); };
+$('ivBtn').onclick = async () => {
+  $('ivErr').textContent = ''; $('ivBtn').disabled = true;
+  const { error } = await sb.auth.verifyOtp({ token_hash: invite(), type: 'magiclink' });
+  $('ivBtn').disabled = false;
+  if (error) { $('ivErr').textContent = /expired|invalid/i.test(error.message) ? 'Ссылка уже использована или устарела. Попросите у Софии новую.' : 'Не получилось войти: ' + error.message; return; }
+  history.replaceState(null, '', location.pathname); start();
+};
+
 let started = false;
 async function start() {
+  if (invite()) { show('inviteView'); return; }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('authView'); return; }
-  if (!session.user.user_metadata || !session.user.user_metadata.password_set) { show('pwView'); return; }
+  if (!session.user.user_metadata || !session.user.user_metadata.password_set) { $('pwMail').textContent = $('pwUser').value = session.user.email; show('pwView'); return; }
   if (history.replaceState && location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
   const { data: me, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
   if (error) return fail(error);
@@ -521,7 +544,7 @@ function wire() {
   };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ov').classList.contains('hidden')) closeModal(); });
   $('ov').onmousedown = e => { if (e.target === $('ov')) closeModal(); };
-  window.addEventListener('hashchange', () => { const m = location.hash.match(/task=(\d+)/); if (m && (!S.open || S.open.id !== +m[1])) openTask(+m[1]); });
+  window.addEventListener('hashchange', () => { if (invite()) return location.reload(); const m = location.hash.match(/task=(\d+)/); if (m && (!S.open || S.open.id !== +m[1])) openTask(+m[1]); });
 }
 function closeModal() { $('ov').classList.add('hidden'); $('ov').innerHTML = ''; S.open = null; if (location.hash) history.replaceState(null, '', location.pathname); }
 
